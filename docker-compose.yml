@@ -1,0 +1,80 @@
+services:
+
+  # ── 1. Servidor web Nginx ──────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"        # Mac:puerto → Contenedor:puerto
+    volumes:
+      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - nodejs
+    networks:
+      - red-entorno
+
+  # ── 2. API Node.js ─────────────────────────────────
+  nodejs:
+    build: ./nodejs
+    ports:
+      - "3000:3000"
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    depends_on:
+      - postgres
+    networks:
+      - red-entorno
+
+  # ── 3. Base de datos PostgreSQL ────────────────────
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data   # Persistencia
+    networks:
+      - red-entorno
+
+  # ── 4. pgAdmin 4 ──────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    platform: linux/amd64    # Necesario en Apple Silicon
+    ports:
+      - "5050:80"
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_PASSWORD}
+    depends_on:
+      - postgres
+    networks:
+      - red-entorno
+
+  # ── 5. Jupyter Lab ─────────────────────────────────
+  jupyter:
+    build: ./jupyter
+    ports:
+      - "8888:8888"
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+      - JUPYTER_TOKEN=docker123   # Token de acceso
+    volumes:
+      - datos-jupyter:/home/jovyan/work
+    networks:
+      - red-entorno
+
+# ── Volúmenes persistentes ─────────────────────────
+volumes:
+  datos-postgres:
+  datos-jupyter:
+
+# ── Red interna (los contenedores se ven por nombre) ─
+networks:
+  red-entorno:
+    driver: bridge
