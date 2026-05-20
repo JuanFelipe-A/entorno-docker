@@ -222,24 +222,33 @@ git push -u origin main
 
 ## 📸 Capturas de pantalla
 
-<!-- INSERTAR CAPTURAS AQUÍ -->
 
 ### `docker compose ps` — todos los servicios activos
-
+<img width="1329" height="618" alt="Captura de pantalla 2026-05-20 a la(s) 9 04 57 a m" src="https://github.com/user-attachments/assets/5c3099fc-2a33-4c1f-b1d2-02ff104ff188" />
 
 ### Nginx — servidor web en localhost:8080
+<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 05 50 a m" src="https://github.com/user-attachments/assets/77fd0752-a0e3-41a4-987d-8f31ab30d9a0" />
+
 
 
 ### API Node.js — endpoint /status
+<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 06 43 a m" src="https://github.com/user-attachments/assets/499222cb-563e-40fd-8e8c-99dac50d6b5b" />
+
 
 
 ### API Node.js — endpoint /db (conexión con PostgreSQL)
+<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 06 58 a m" src="https://github.com/user-attachments/assets/66a6e0ad-2074-4069-a6e4-6e2a15436e90" />
+
 
 
 ### pgAdmin 4 — base de datos conectada
+<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 07 20 a m" src="https://github.com/user-attachments/assets/6246bfd9-781d-4f10-bd14-9d92e3e4da9f" />
+
 
 
 ### Jupyter Lab — notebook funcionando
+<img width="1047" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 07 46 a m" src="https://github.com/user-attachments/assets/467a6fb4-b447-40bf-9806-ae3d5a1b1502" />
+
 
 
 ---
