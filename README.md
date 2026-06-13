@@ -1,89 +1,81 @@
-# 🐳 Entorno Docker — Taller Sistemas Operativos
+# Servidor de Aplicaciones Bajo Estrés
 
-Entorno de desarrollo con 5 servicios integrados y orquestados mediante Docker Compose, desplegado en macOS con Apple Silicon.
-
-> **Nota:** El taller originalmente especifica WSL2 (exclusivo de Windows). En macOS, Docker Desktop reemplaza completamente a WSL2, ofreciendo el mismo entorno de contenedores de forma nativa. Los conceptos, comandos y resultados son idénticos.
-
----
-
-## 📋 Descripción del proyecto
-
-Este proyecto configura un entorno de desarrollo controlado basado en contenedores Docker que integra los siguientes servicios:
-
-- **Nginx** — Servidor web con proxy reverso hacia la API
-- **Node.js + Express** — Servidor de aplicaciones con API REST
-- **PostgreSQL** — Base de datos relacional con persistencia de datos
-- **pgAdmin 4** — Interfaz gráfica de administración para PostgreSQL
-- **Jupyter Lab** — Entorno de notebooks Python con acceso a la base de datos
+**Mini-proyecto — Sistemas Operativos**  
+Universidad del Valle · Sede Tuluá · Ingeniería de Sistemas  
+Estudiante: Juan Felipe Aristizábal · Código: 2459364
 
 ---
 
-## 🏗 Arquitectura del entorno
+## Descripción
 
-```
-┌─────────────────────────────────────────────────────┐
-│                     HOST (macOS)                     │
-│                                                      │
-│  localhost:8080   localhost:3000   localhost:5050    │
-│       │                │                │           │
-└───────┼────────────────┼────────────────┼───────────┘
-        │                │                │
-┌───────▼────────────────▼────────────────▼───────────┐
-│                  red-entorno (bridge)                │
-│                                                      │
-│  ┌──────────┐   ┌──────────┐   ┌──────────────────┐ │
-│  │  nginx   │──▶│  nodejs  │──▶│    postgres       │ │
-│  │ :80      │   │ :3000    │   │    :5432          │ │
-│  └──────────┘   └──────────┘   └──────────────────┘ │
-│                                        │             │
-│  ┌──────────┐   ┌──────────┐           │             │
-│  │ pgadmin  │──▶│ postgres │◀──────────┘             │
-│  │ :80      │   │          │                         │
-│  └──────────┘   └──────────┘                         │
-│                                                      │
-│  ┌──────────┐                                        │
-│  │ jupyter  │   localhost:8888                       │
-│  │ :8888    │                                        │
-│  └──────────┘                                        │
-└─────────────────────────────────────────────────────┘
-```
+Entorno de servidor multicapa desplegado con Docker Compose que replica una arquitectura de producción moderna. El proyecto implementa una aplicación web de estrés con cuatro mecanismos de carga controlada sobre un servidor Next.js y una base de datos PostgreSQL, con el objetivo de observar y analizar el comportamiento del sistema operativo (Ubuntu) bajo condiciones de saturación de recursos.
 
-Todos los servicios se comunican a través de una red interna Docker (`red-entorno`). Los datos de PostgreSQL y Jupyter se persisten mediante volúmenes Docker.
+### Servicios del entorno
+
+| Servicio | Tecnología | Puerto |
+|----------|-----------|--------|
+| Servidor web | Nginx | 8080 |
+| API Node.js | Express | 3000 |
+| Dashboard de estrés | Next.js 14 | 4000 |
+| Base de datos | PostgreSQL 16 | 5432 |
+| Panel de administración BD | pgAdmin 4 | 5050 |
+| Entorno de análisis IA | Jupyter Lab + PyTorch | 8888 |
 
 ---
 
-## ✅ Requisitos previos
+## Mecanismos de Estrés
 
-- macOS 12 (Monterey) o superior
-- Apple Silicon (M1/M2/M3) o Intel
-- 8 GB RAM mínimo (16 GB recomendado)
-- 20 GB de espacio libre en disco
-- Conexión a internet (primera ejecución descarga imágenes)
+El dashboard en `http://localhost:4000` expone cuatro mecanismos de generación de carga, cada uno diseñado para saturar un recurso diferente del sistema operativo:
 
-### Herramientas necesarias
+### Mecanismo 1 — HTTP Flood
+Inyección masiva de peticiones HTTP concurrentes al servidor Next.js/Nginx. Configurable en número de peticiones (50–2000) y nivel de concurrencia (1–100). Satura el event loop de Node.js y los workers del servidor web.
 
-| Herramienta | Versión usada | Instalación |
-|-------------|--------------|-------------|
-| Docker Desktop | 26.x+ | [docker.com](https://www.docker.com/products/docker-desktop/) |
-| Docker Compose | v2.x+ | Incluido con Docker Desktop |
-| Git | 2.x+ | `brew install git` |
+**Métrica observable:** CPU% del proceso `node` en htop, conexiones en `pg_stat_activity`.
+
+### Mecanismo 2 — Query Flood
+Ejecución concurrente de consultas SQL pesadas con JOIN entre `stress_log` y `stress_categories`, agrupamiento por categoría y cálculo de funciones de agregación (COUNT, AVG, STDDEV, MIN, MAX, SUM). Maximiza el uso de CPU del proceso `postgres`.
+
+**Métrica observable:** CPU% de postgres en htop, filas con estado `active` en `pg_stat_activity`.
+
+### Mecanismo 3 — Insert Flood
+Inserción masiva en lotes (batch INSERT) de hasta 50,000 filas por query hacia la tabla `stress_log`. Tres niveles de complejidad (low, medium, high). Estresa el sistema de escritura al WAL (Write-Ahead Log) de PostgreSQL y el I/O de disco.
+
+**Métrica observable:** I/O wait en `iostat`, escrituras en `docker stats` (BLOCK I/O).
+
+### Mecanismo 4 — Lock Contention
+Transacciones concurrentes que intentan bloquear las mismas filas (ids 1–5) mediante `SELECT FOR UPDATE`. Solo una transacción obtiene el lock; las demás quedan en estado `lock wait` durante el tiempo de hold configurado (500–5000ms).
+
+**Métrica observable:** Estado `lock wait` en `pg_stat_activity`, entradas en `pg_locks WHERE NOT granted`.
 
 ---
 
-## 🚀 Pasos de instalación
+## Requisitos Previos
+
+- Docker Desktop instalado y corriendo
+- Git
+- Al menos 8 GB de RAM libre
+- macOS con Apple Silicon o Intel (adaptado para macOS — no requiere WSL2)
+
+---
+
+## Instalación y Ejecución
 
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/TU_USUARIO/entorno-docker.git
+git clone https://github.com/JuanFelipe-A/entorno-docker.git
 cd entorno-docker
 ```
 
-### 2. Configurar variables de entorno
-
-Crea el archivo `.env` en la raíz del proyecto:
+### 2. Crear el archivo de variables de entorno
 
 ```bash
+cp .env.example .env
+```
+
+Editar `.env` con las credenciales deseadas:
+
+```env
 POSTGRES_DB=entorno_db
 POSTGRES_USER=admin
 POSTGRES_PASSWORD=admin123
@@ -91,182 +83,134 @@ PGADMIN_EMAIL=admin@admin.com
 PGADMIN_PASSWORD=admin123
 ```
 
-> ⚠️ El archivo `.env` está en `.gitignore` y no se sube al repositorio por seguridad.
-
-### 3. Construir y levantar los servicios
+### 3. Construir y levantar los contenedores
 
 ```bash
-docker compose up -d --build
+docker compose up --build
 ```
 
-Este comando construye las imágenes personalizadas (Node.js y Jupyter) y descarga las imágenes oficiales (Nginx, PostgreSQL, pgAdmin).
+El primer build tarda aproximadamente 3–5 minutos mientras descarga las imágenes base e instala las dependencias de Next.js.
 
-### 4. Verificar que todo está corriendo
+### 4. Aplicar la migración de base de datos
+
+Una vez que todos los contenedores estén corriendo, ejecutar:
 
 ```bash
-docker compose ps
+cat postgres/migration_add_categories.sql | docker exec -i entorno-docker-postgres-1 psql -U admin -d entorno_db
 ```
 
-Todos los servicios deben aparecer con estado `running`.
+Esto crea la tabla `stress_categories` con 20 categorías de prueba y agrega la columna `category_id` a `stress_log` para habilitar los JOINs del Query Flood.
 
----
-
-## 🌐 Acceso a los servicios
+### 5. Acceder a los servicios
 
 | Servicio | URL | Credenciales |
 |----------|-----|-------------|
-| Nginx (web) | http://localhost:8080 | — |
-| API Node.js | http://localhost:3000/status | — |
-| API → BD | http://localhost:3000/db | — |
-| pgAdmin 4 | http://localhost:5050 | admin@admin.com / admin123 |
-| Jupyter Lab | http://localhost:8888 | Token: `docker123` |
-
-### Conectar pgAdmin a PostgreSQL
-
-1. Entrar a http://localhost:5050
-2. Click derecho en **Servers → Register → Server**
-3. **General:** Name = `PostgreSQL Docker`
-4. **Connection:** Host = `postgres`, Port = `5432`, User = `admin`, Password = `admin123`
-5. Click **Save**
-
-> El host es `postgres` (nombre del servicio en la red Docker), **no** `localhost`.
+| Dashboard de estrés | http://localhost:4000 | — |
+| Nginx | http://localhost:8080 | — |
+| API Node.js | http://localhost:3000 | — |
+| pgAdmin | http://localhost:5050 | admin@admin.com / admin123 |
+| Jupyter Lab | http://localhost:8888 | Token: docker123 |
 
 ---
 
-## 📁 Estructura del proyecto
+## Uso del Dashboard
+
+1. Abrir `http://localhost:4000`
+2. Ajustar los parámetros de cada mecanismo con los sliders
+3. Presionar el botón correspondiente para lanzar el stress
+4. Monitorear en tiempo real: conexiones PG activas, historial de latencia y log de actividad
+
+### Monitoreo recomendado durante el stress
+
+```bash
+# Terminal 1 — estadísticas de contenedores
+docker stats
+
+# Terminal 2 — vmstat dentro del contenedor
+docker exec -it entorno-docker-postgres-1 sh -c "vmstat 2 30"
+
+# Terminal 3 — iostat dentro del contenedor
+docker exec -it entorno-docker-postgres-1 sh -c "iostat -xz 2 10"
+
+# Terminal 4 — htop dentro del contenedor
+docker exec -it entorno-docker-nextjs-1 sh -c "apk add --no-cache htop && htop"
+```
+
+### Verificar bloqueos durante Lock Contention (en pgAdmin)
+
+```sql
+-- Bloqueos no concedidos
+SELECT pid, relation::regclass, mode, granted
+FROM pg_locks WHERE NOT granted;
+
+-- Queries activas con duración
+SELECT pid, now() - query_start AS duration, state, left(query, 80)
+FROM pg_stat_activity WHERE state != 'idle' ORDER BY duration DESC;
+```
+
+---
+
+## Estructura del Proyecto
 
 ```
 entorno-docker/
+├── docker-compose.yml          # Orquestación de 6 servicios
+├── .env                        # Variables de entorno (no en repo)
+├── .env.example                # Plantilla de variables
 ├── nginx/
-│   ├── nginx.conf          # Configuración del servidor y proxy
-│   └── html/
-│       └── index.html      # Página de prueba
+│   ├── nginx.conf              # Configuración del proxy
+│   └── html/index.html         # Página de prueba
 ├── nodejs/
 │   ├── Dockerfile
 │   ├── package.json
-│   └── src/
-│       └── index.js        # API Express con endpoints de prueba
-├── jupyter/
-│   └── Dockerfile
-├── docker-compose.yml      # Orquestación de los 5 servicios
-├── .env                    # Variables de entorno (no en repo)
-├── .gitignore
-└── README.md
+│   └── src/index.js            # API Express
+├── nextjs/                     # Dashboard de estrés
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── next.config.js
+│   └── app/
+│       ├── layout.js
+│       ├── page.js             # Dashboard principal (4 mecanismos)
+│       └── api/
+│           ├── stress/         # HTTP Flood
+│           ├── db-stress/      # Insert Flood
+│           ├── query-flood/    # Query Flood (JOIN + GROUP BY)
+│           ├── lock-contention/ # Lock Contention (SELECT FOR UPDATE)
+│           └── metrics/        # Métricas en tiempo real de PostgreSQL
+├── postgres/
+│   ├── init.sql                # Tablas iniciales (stress_log, stress_runs)
+│   └── migration_add_categories.sql  # Tabla stress_categories para JOINs
+└── jupyter/
+    └── Dockerfile              # Jupyter con PyTorch y psutil
 ```
 
 ---
 
-## 🛠 Comandos utilizados
-
-### Docker Compose
+## Detener el entorno
 
 ```bash
-# Construir y levantar todos los servicios
-docker compose up -d --build
-
-# Ver estado de los contenedores
-docker compose ps
-
-# Ver logs en tiempo real
-docker compose logs -f
-
-# Ver logs de un servicio específico
-docker compose logs nodejs
-
-# Reiniciar un servicio
-docker compose restart nodejs
-
-# Detener todos los servicios
 docker compose down
+```
 
-# Detener y eliminar volúmenes (borra datos)
+Para detener y eliminar todos los volúmenes (borra los datos de PostgreSQL):
+
+```bash
 docker compose down -v
 ```
 
-### Docker
+---
 
-```bash
-# Listar contenedores activos
-docker ps
+## Tecnologías utilizadas
 
-# Ver uso de recursos
-docker stats
-
-# Entrar a un contenedor interactivo
-docker exec -it entorno-docker-postgres-1 psql -U admin -d entorno_db
-
-# Ver redes
-docker network ls
-
-# Ver volúmenes
-docker volume ls
-```
-
-### Git
-
-```bash
-# Inicializar repositorio
-git init
-
-# Agregar archivos
-git add .
-
-# Hacer commit
-git commit -m "feat: entorno docker con 5 servicios integrados"
-
-# Subir a GitHub
-git push -u origin main
-```
+- **Docker / Docker Compose** — contenerización y orquestación
+- **Next.js 14** — dashboard de estrés (App Router, JavaScript)
+- **PostgreSQL 16** — base de datos relacional
+- **Nginx** — servidor web y proxy inverso
+- **Express.js** — API auxiliar Node.js
+- **Jupyter Lab + PyTorch** — entrenamiento de modelo de IA para estrés de CPU/RAM
+- **pnpm** — gestor de paquetes Node.js
+- **pg** — driver nativo de PostgreSQL para Node.js
 
 ---
 
-## 📸 Capturas de pantalla
-
-
-### `docker compose ps` — todos los servicios activos
-<img width="1329" height="618" alt="Captura de pantalla 2026-05-20 a la(s) 9 04 57 a m" src="https://github.com/user-attachments/assets/5c3099fc-2a33-4c1f-b1d2-02ff104ff188" />
-
-### Nginx — servidor web en localhost:8080
-<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 05 50 a m" src="https://github.com/user-attachments/assets/77fd0752-a0e3-41a4-987d-8f31ab30d9a0" />
-
-
-
-### API Node.js — endpoint /status
-<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 06 43 a m" src="https://github.com/user-attachments/assets/499222cb-563e-40fd-8e8c-99dac50d6b5b" />
-
-
-
-### API Node.js — endpoint /db (conexión con PostgreSQL)
-<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 06 58 a m" src="https://github.com/user-attachments/assets/66a6e0ad-2074-4069-a6e4-6e2a15436e90" />
-
-
-
-### pgAdmin 4 — base de datos conectada
-<img width="817" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 07 20 a m" src="https://github.com/user-attachments/assets/6246bfd9-781d-4f10-bd14-9d92e3e4da9f" />
-
-
-
-### Jupyter Lab — notebook funcionando
-<img width="1047" height="905" alt="Captura de pantalla 2026-05-20 a la(s) 9 07 46 a m" src="https://github.com/user-attachments/assets/467a6fb4-b447-40bf-9806-ae3d5a1b1502" />
-
-
-
----
-
-## ✔️ Evidencias de funcionamiento
-
-- Todos los contenedores en estado `running` al ejecutar `docker compose ps`
-- Nginx sirve la página de prueba en `localhost:8080`
-- La API responde en `localhost:3000/status` con `{"status":"ok"}`
-- La API se conecta exitosamente a PostgreSQL en `localhost:3000/db`
-- pgAdmin puede explorar la base de datos `entorno_db`
-- Jupyter Lab acepta y ejecuta notebooks Python
-
----
-
-## 👥 Integrantes
-
-- Juan Felipe Aristizabal
-
-**Universidad del Valle — Ingeniería de Sistemas**  
-Taller: Configuración del Entorno Base · Sistemas Operativos
+*Universidad del Valle · Ingeniería de Sistemas · Sistemas Operativos · 2026-1*
