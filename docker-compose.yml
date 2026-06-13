@@ -4,7 +4,7 @@ services:
   nginx:
     image: nginx:alpine
     ports:
-      - "8080:80"        # Mac:puerto → Contenedor:puerto
+      - "8080:80"
     volumes:
       - ./nginx/html:/usr/share/nginx/html
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
@@ -38,14 +38,15 @@ services:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     volumes:
-      - datos-postgres:/var/lib/postgresql/data   # Persistencia
+      - datos-postgres:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - red-entorno
 
   # ── 4. pgAdmin 4 ──────────────────────────────────
   pgadmin:
     image: dpage/pgadmin4:latest
-    platform: linux/amd64    # Necesario en Apple Silicon
+    platform: linux/amd64
     ports:
       - "5050:80"
     environment:
@@ -63,18 +64,33 @@ services:
       - "8888:8888"
     environment:
       - JUPYTER_ENABLE_LAB=yes
-      - JUPYTER_TOKEN=docker123   # Token de acceso
+      - JUPYTER_TOKEN=docker123
     volumes:
       - datos-jupyter:/home/jovyan/work
     networks:
       - red-entorno
 
-# ── Volúmenes persistentes ─────────────────────────
+  # ── 6. App Next.js - Dashboard de Stress ──────────
+  nextjs:
+    build: ./nextjs
+    ports:
+      - "4000:3000"
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - NEXT_PUBLIC_TARGET_URL=http://nginx:80
+    depends_on:
+      - postgres
+      - nginx
+    networks:
+      - red-entorno
+
 volumes:
   datos-postgres:
   datos-jupyter:
 
-# ── Red interna (los contenedores se ven por nombre) ─
 networks:
   red-entorno:
     driver: bridge
